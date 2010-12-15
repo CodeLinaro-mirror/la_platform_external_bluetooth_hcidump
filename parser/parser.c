@@ -42,7 +42,7 @@
 struct parser_t parser;
 
 void init_parser(unsigned long flags, unsigned long filter,
-		unsigned short defpsm, unsigned short defcompid,
+		unsigned short defpsm, int defmode, int defecf, unsigned short defcompid,
 		int pppdump_fd, int audio_fd)
 {
 	if ((flags & DUMP_RAW) && !(flags & DUMP_TYPE_MASK))
@@ -51,6 +51,8 @@ void init_parser(unsigned long flags, unsigned long filter,
 	parser.flags      = flags;
 	parser.filter     = filter;
 	parser.defpsm     = defpsm;
+	parser.defmode    = defmode;
+	parser.defecf     = defecf;
 	parser.defcompid  = defcompid;
 	parser.state      = 0;
 	parser.pppdump_fd = pppdump_fd;

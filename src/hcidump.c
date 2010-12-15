@@ -615,7 +615,7 @@ static int open_socket(int dev, unsigned long flags)
 	addr.hci_family = AF_BLUETOOTH;
 	addr.hci_dev = dev;
 	if (bind(sk, (struct sockaddr *) &addr, sizeof(addr)) < 0) {
-		printf("Can't attach to device hci%d. %s(%d)\n", 
+		printf("Can't attach to device hci%d. %s(%d)\n",
 					dev, strerror(errno), errno);
 		return -1;
 	}
@@ -900,6 +900,7 @@ static struct {
 	{ "obex",	FILT_OBEX	},
 	{ "capi",	FILT_CAPI	},
 	{ "ppp",	FILT_PPP	},
+	{ "amp",	FILT_AMP	},
 	{ "csr",	FILT_CSR	},
 	{ "dga",	FILT_DGA	},
 	{ 0 }
@@ -942,6 +943,8 @@ static void usage(void)
 	"  -R, --raw                  Dump raw data\n"
 	"  -C, --cmtp=psm             PSM for CMTP\n"
 	"  -H, --hcrp=psm             PSM for HCRP\n"
+	"  -M, --mode=mode            Default L2CAP mode\n"
+	"  -E, --ecf                  Default is L2CAP Extended control fields\n"
 	"  -O, --obex=channel         Channel for OBEX\n"
 	"  -P, --ppp=channel          Channel for PPP\n"
 	"  -D, --pppdump=file         Extract PPP traffic\n"
@@ -974,6 +977,8 @@ static struct option main_options[] = {
 	{ "raw",		0, 0, 'R' },
 	{ "cmtp",		1, 0, 'C' },
 	{ "hcrp",		1, 0, 'H' },
+	{ "mode",		1, 0, 'M' },
+	{ "ecf",		0, 0, 'E' },
 	{ "obex",		1, 0, 'O' },
 	{ "ppp",		1, 0, 'P' },
 	{ "pppdump",		1, 0, 'D' },
@@ -995,12 +1000,14 @@ int main(int argc, char *argv[])
 	unsigned long filter = 0;
 	int device = 0;
 	int defpsm = 0;
+	int defmode = 0;
+	int defecf = 0;
 	int defcompid = DEFAULT_COMPID;
 	int opt, pppdump_fd = -1, audio_fd = -1;
 
 	printf("HCI sniffer - Bluetooth packet analyzer ver %s\n", VERSION);
 
-	while ((opt=getopt_long(argc, argv, "i:l:p:m:w:r:s:n:d:taxXRC:H:O:P:D:A:BVYZN46h", main_options, NULL)) != -1) {
+	while ((opt=getopt_long(argc, argv, "i:l:p:m:w:r:s:n:d:taxXRC:H:M:EO:P:D:A:BVYZN46h", main_options, NULL)) != -1) {
 		switch(opt) {
 		case 'i':
 			if (strcasecmp(optarg, "none") && strcasecmp(optarg, "system"))
@@ -1009,11 +1016,11 @@ int main(int argc, char *argv[])
 				device = HCI_DEV_NONE;
 			break;
 
-		case 'l': 
+		case 'l':
 			snap_len = atoi(optarg);
 			break;
 
-		case 'p': 
+		case 'p':
 			defpsm = atoi(optarg);
 			break;
 
@@ -1046,11 +1053,11 @@ int main(int argc, char *argv[])
 			dump_addr = optarg;
 			break;
 
-		case 't': 
+		case 't':
 			flags |= DUMP_TSTAMP;
 			break;
 
-		case 'a': 
+		case 'a':
 			flags |= DUMP_ASCII;
 			break;
 
@@ -1062,16 +1069,24 @@ int main(int argc, char *argv[])
 			flags |= DUMP_EXT;
 			break;
 
-		case 'R': 
+		case 'R':
 			flags |= DUMP_RAW;
 			break;
 
-		case 'C': 
+		case 'C':
 			set_proto(0, atoi(optarg), 0, SDP_UUID_CMTP);
 			break;
 
 		case 'H':
 			set_proto(0, atoi(optarg), 0, SDP_UUID_HARDCOPY_CONTROL_CHANNEL);
+			break;
+
+		case 'M':
+			defmode = atoi(optarg);
+			break;
+
+		case 'E':
+			defecf = 1;
 			break;
 
 		case 'O':
@@ -1144,12 +1159,12 @@ int main(int argc, char *argv[])
 
 	switch (mode) {
 	case PARSE:
-		init_parser(flags, filter, defpsm, defcompid, pppdump_fd, audio_fd);
+		init_parser(flags, filter, defpsm, defmode, defecf, defcompid, pppdump_fd, audio_fd);
 		process_frames(device, open_socket(device, flags), -1, flags);
 		break;
 
 	case READ:
-		init_parser(flags, filter, defpsm, defcompid, pppdump_fd, audio_fd);
+		init_parser(flags, filter, defpsm, defmode, defecf, defcompid, pppdump_fd, audio_fd);
 		read_dump(open_file(dump_file, mode, flags));
 		break;
 
@@ -1159,7 +1174,7 @@ int main(int argc, char *argv[])
 		break;
 
 	case RECEIVE:
-		init_parser(flags, filter, defpsm, defcompid, pppdump_fd, audio_fd);
+		init_parser(flags, filter, defpsm, defmode, defecf, defcompid, pppdump_fd, audio_fd);
 		read_dump(wait_connection(dump_addr, dump_port));
 		break;
 
@@ -1169,7 +1184,7 @@ int main(int argc, char *argv[])
 		break;
 
 	case SERVER:
-		init_parser(flags, filter, defpsm, defcompid, pppdump_fd, audio_fd);
+		init_parser(flags, filter, defpsm, defmode, defecf, defcompid, pppdump_fd, audio_fd);
 		run_server(device, dump_addr, dump_port, flags);
 		break;
 	}

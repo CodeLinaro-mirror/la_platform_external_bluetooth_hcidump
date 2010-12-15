@@ -32,7 +32,12 @@
 #include <string.h>
 #include <sys/types.h>
 
+#ifdef ANDROID
 #include <net/ethertypes.h>
+#else
+#include <net/ethernet.h>
+#endif
+
 #include <netinet/in.h>
 #include <netinet/ip.h>
 

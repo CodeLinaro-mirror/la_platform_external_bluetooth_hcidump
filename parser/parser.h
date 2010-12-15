@@ -81,6 +81,8 @@ struct frame {
 #define FILT_OBEX	0x00010000
 #define FILT_CAPI	0x00020000
 #define FILT_PPP	0x00040000
+#define FILT_AMP	0x00080000
+
 #define FILT_ERICSSON	0x10000000
 #define FILT_CSR	0x1000000a
 #define FILT_DGA	0x1000000c
@@ -97,6 +99,8 @@ struct parser_t {
 	unsigned long flags;
 	unsigned long filter;
 	unsigned short defpsm;
+	int defmode;
+	int defecf;
 	unsigned short defcompid;
 	int state;
 	int pppdump_fd;
@@ -105,8 +109,8 @@ struct parser_t {
 
 extern struct parser_t parser;
 
-void init_parser(unsigned long flags, unsigned long filter, 
-		unsigned short defpsm, unsigned short defcompid,
+void init_parser(unsigned long flags, unsigned long filter,
+		unsigned short defpsm, int defmode, int defecf, unsigned short defcompid,
 		int pppdump_fd, int audio_fd);
 
 static inline int p_filter(unsigned long f)
@@ -135,7 +139,7 @@ static inline void p_indent(int level, struct frame *f)
 		}
 		printf("%c ", (f->in ? '>' : '<'));
 		parser.state = 1;
-	} else 
+	} else
 		printf("  ");
 
 	if (level)

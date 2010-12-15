@@ -43,6 +43,8 @@
 
 #include "parser.h"
 
+#define GET_ARRAYSIZE(a) (sizeof(a)/sizeof(a[0]))
+
 static uint16_t manufacturer = DEFAULT_COMPID;
 
 static inline uint16_t get_manufacturer(void)
@@ -50,8 +52,8 @@ static inline uint16_t get_manufacturer(void)
 	return (manufacturer == DEFAULT_COMPID ? parser.defcompid : manufacturer);
 }
 
-#define EVENT_NUM 61
-static char *event_str[EVENT_NUM + 1] = {
+/* HCI events, ordered by event code */
+static char *event_str[] = {
 	"Unknown",
 	"Inquiry Complete",
 	"Inquiry Result",
@@ -114,10 +116,31 @@ static char *event_str[EVENT_NUM + 1] = {
 	"User Passkey Notification",
 	"Keypress Notification",
 	"Remote Host Supported Features Notification",
+	"Unknown",
+	"Unknown",
+	"Physical Link Complete",
+	"Channel Selected",
+	"Disconnection Physical Link Complete",
+	"Physical Link Early Warning",
+	"Physical Link Recovery",
+	"Logical Link Complete",
+	"Disconnection Logical Link Complete",
+	"Flow Spec Modify Complete",
+	"Number Completed Blocks",
+	"Unknown",
+	"Unknown",
+	"Unknown",
+	"Short Range Mode Change Complete",
+	"AMP Status Change",
+	"AMP Start Test",
+	"AMP Test End",
+	"AMP Receiver Report"
 };
 
-#define CMD_LINKCTL_NUM 52
-static char *cmd_linkctl_str[CMD_LINKCTL_NUM + 1] = {
+#define EVENT_NUM (GET_ARRAYSIZE(event_str) - 1)
+
+/* Link Control commands, ordered by OCF */
+static char *cmd_linkctl_str[] = {
 	"Unknown",
 	"Inquiry",
 	"Inquiry Cancel",
@@ -171,10 +194,20 @@ static char *cmd_linkctl_str[CMD_LINKCTL_NUM + 1] = {
 	"Unknown",
 	"Remote OOB Data Request Negative Reply",
 	"IO Capability Request Negative Reply",
+	"Create Physical Link",
+	"Accept Physical Link",
+	"Disconnect Physical Link",
+	"Create Logical Link",
+	"Accept Logical Link",
+	"Disconnect Logical Link",
+	"Logical Link Cancel",
+	"Flow Spec Modify",
 };
 
-#define CMD_LINKPOL_NUM 17
-static char *cmd_linkpol_str[CMD_LINKPOL_NUM + 1] = {
+#define CMD_LINKCTL_NUM (GET_ARRAYSIZE(cmd_linkctl_str) - 1)
+
+/* Link Policy commands, ordered by OCF */
+static char *cmd_linkpol_str[] = {
 	"Unknown",
 	"Hold Mode",
 	"Unknown",
@@ -195,8 +228,10 @@ static char *cmd_linkpol_str[CMD_LINKPOL_NUM + 1] = {
 	"Sniff Subrating",
 };
 
-#define CMD_HOSTCTL_NUM 95
-static char *cmd_hostctl_str[CMD_HOSTCTL_NUM + 1] = {
+#define CMD_LINKPOL_NUM (GET_ARRAYSIZE(cmd_linkpol_str) - 1)
+
+/* Host Controller and Baseband commands, ordered by OCF */
+static char *cmd_hostctl_str[] = {
 	"Unknown",
 	"Set Event Mask",
 	"Unknown",
@@ -292,12 +327,24 @@ static char *cmd_hostctl_str[CMD_HOSTCTL_NUM + 1] = {
 	"Unknown",
 	"Unknown",
 	"Unknown",
-	"Enhanced Flush"
+	"Enhanced Flush",
 	"Unknown",
+	"Read Logical Link Accept Timeout",
+	"Write Logical Link Accept Timeout",
+	"Set Event Mask Page 2",
+	"Read Location Data",
+	"Write Location Data",
+	"Read Flow Control Mode",
+	"Write Flow Control Mode",
+	"Read Enhanced Transmit Power Level",
+	"Read Best Effort Flush Timeout",
+	"Write Best Effort Flush Timeout",
+	"Short Range Mode"
 };
 
-#define CMD_INFO_NUM 9
-static char *cmd_info_str[CMD_INFO_NUM + 1] = {
+#define CMD_HOSTCTL_NUM (GET_ARRAYSIZE(cmd_hostctl_str) - 1)
+
+static char *cmd_info_str[] = {
 	"Unknown",
 	"Read Local Version Information",
 	"Read Local Supported Commands",
@@ -310,8 +357,10 @@ static char *cmd_info_str[CMD_INFO_NUM + 1] = {
 	"Read BD ADDR",
 };
 
-#define CMD_STATUS_NUM 7
-static char *cmd_status_str[CMD_STATUS_NUM + 1] = {
+#define CMD_INFO_NUM (GET_ARRAYSIZE(cmd_info_str) - 1)
+
+
+static char *cmd_status_str[] = {
 	"Unknown",
 	"Read Failed Contact Counter",
 	"Reset Failed Contact Counter",
@@ -320,10 +369,15 @@ static char *cmd_status_str[CMD_STATUS_NUM + 1] = {
 	"Read RSSI",
 	"Read AFH Channel Map",
 	"Read Clock",
+	"Read Encryption Key Size",
+	"Read Local Amp Info",
+	"Read Local AMP ASSOC",
+	"Write Remote AMP ASSOC"
 };
 
-#define CMD_TESTING_NUM 4
-static char *cmd_testing_str[CMD_TESTING_NUM + 1] = {
+#define CMD_STATUS_NUM (GET_ARRAYSIZE(cmd_status_str) - 1)
+
+static char *cmd_testing_str[] = {
 	"Unknown",
 	"Read Loopback Mode",
 	"Write Loopback Mode",
@@ -331,8 +385,9 @@ static char *cmd_testing_str[CMD_TESTING_NUM + 1] = {
 	"Unknown",
 };
 
-#define ERROR_CODE_NUM 56
-static char *error_code_str[ERROR_CODE_NUM + 1] = {
+#define CMD_TESTING_NUM (GET_ARRAYSIZE(cmd_testing_str) - 1)
+
+static char *error_code_str[] = {
 	"Success",
 	"Unknown HCI Command",
 	"Unknown Connection Identifier",
@@ -391,6 +446,14 @@ static char *error_code_str[ERROR_CODE_NUM + 1] = {
 	"Simple Pairing Not Supported by Host",
 	"Host Busy - Pairing",
 };
+
+#define ERROR_CODE_NUM (GET_ARRAYSIZE(error_code_str) - 1)
+
+static inline void print_error_status(int level, struct frame *frm, char *status)
+{
+	p_indent(level, frm);
+	printf("Error: %s\n", status);
+}
 
 static char *status2str(uint8_t status)
 {
@@ -917,22 +980,47 @@ static inline void setup_sync_conn_dump(int level, struct frame *frm)
 	setup_sync_conn_cp *cp = frm->ptr;
 
 	p_indent(level, frm);
-	printf("handle %d voice setting 0x%4.4x pkt_type 0x%4.4x\n",
-		btohs(cp->handle), btohs(cp->voice_setting),
-		btohs(cp->pkt_type));
+	printf("handle %d voice setting 0x%4.4x\n", btohs(cp->handle),
+						btohs(cp->voice_setting));
 }
 
-static inline void accept_sync_conn_req_dump(int level, struct frame *frm)
+static inline void create_physical_link_dump(int level, struct frame *frm)
 {
-	accept_sync_conn_req_cp *cp = frm->ptr;
-	char addr[18];
+	create_physical_link_cp *cp = frm->ptr;
+	int i;
 
 	p_indent(level, frm);
-	p_ba2str(&cp->bdaddr, addr);
-	printf("bdaddr %s voice_setting 0x%4.4x pkt_type 0x%4.4x\n",
-		addr, btohs(cp->voice_setting), btohs(cp->pkt_type));
+
+	printf("handle %d key length %d key type %d\n",
+		cp->handle, cp->key_len, cp->key_type);
+
+	p_indent(level, frm);
+	printf("key ");
+
+	for (i = 0; (i < cp->key_len) && (i < AMP_KEY_LEN_PAL); i++)
+		printf("%2.2x", cp->key[i]);
+	printf("\n");
 }
 
+static inline void create_logical_link_dump(int level, struct frame *frm)
+{
+	create_logical_link_cp *cp = frm->ptr;
+	int i;
+
+	p_indent(level, frm);
+
+	printf("handle %d\n", cp->handle);
+	p_indent(level, frm);
+	printf("tx_flow ");
+	for (i = 0; i < FLOW_SPEC_LEN; i++)
+		printf("%2.2x", cp->tx_flow[i]);
+	printf("\n");
+	p_indent(level, frm);
+	printf("rx_flow ");
+	for (i = 0; i < FLOW_SPEC_LEN; i++)
+		printf("%2.2x", cp->rx_flow[i]);
+	printf("\n");
+}
 static inline void hold_mode_dump(int level, struct frame *frm)
 {
 	hold_mode_cp *cp = frm->ptr;
@@ -1319,6 +1407,25 @@ static inline void request_clock_dump(int level, struct frame *frm)
 					cp->which_clock ? "piconet" : "local");
 }
 
+static inline void write_remote_assoc_dump(int level, struct frame *frm)
+{
+	write_remote_amp_assoc_cp *cp = frm->ptr;
+	int len = frm->len;
+	int i;
+
+	p_indent(level, frm);
+	printf("handle %d len_so_far %d assoc_len %d\n",
+					cp->handle, btohs(cp->len_so_far),
+					btohs(cp->assoc_len));
+	len -= 5;
+	for (i = 0; i < len; i++) {
+		if (!(i%16)) p_indent(level, frm);
+		printf("%2.2x ",cp->fragment[i]);
+		if (!((i+1)%16)) printf("\n");
+	}
+	printf("\n");
+}
+
 static inline void host_buffer_size_dump(int level, struct frame *frm)
 {
 	host_buffer_size_cp *cp = frm->ptr;
@@ -1358,7 +1465,7 @@ static inline void command_dump(int level, struct frame *frm)
 		return;
 
 	p_indent(level, frm);
-	printf("HCI Command: %s (0x%2.2x|0x%4.4x) plen %d\n", 
+	printf("HCI Command: %s (0x%2.2x|0x%4.4x) plen %d\n",
 				opcode2str(opcode), ogf, ocf, hdr->plen);
 
 	frm->ptr += HCI_COMMAND_HDR_SIZE;
@@ -1396,10 +1503,8 @@ static inline void command_dump(int level, struct frame *frm)
 			return;
 		case OCF_CREATE_CONN_CANCEL:
 		case OCF_REMOTE_NAME_REQ_CANCEL:
-			bdaddr_command_dump(level + 1, frm);
-			return;
 		case OCF_ACCEPT_SYNC_CONN_REQ:
-			accept_sync_conn_req_dump(level + 1, frm);
+			bdaddr_command_dump(level + 1, frm);
 			return;
 		case OCF_ADD_SCO:
 		case OCF_SET_CONN_PTYPE:
@@ -1445,6 +1550,7 @@ static inline void command_dump(int level, struct frame *frm)
 		case OCF_READ_REMOTE_VERSION:
 		case OCF_READ_CLOCK_OFFSET:
 		case OCF_READ_LMP_HANDLE:
+		case OCF_DISCONNECT_LOGICAL_LINK:
 			generic_command_dump(level + 1, frm);
 			return;
 		case OCF_MASTER_LINK_KEY:
@@ -1458,6 +1564,14 @@ static inline void command_dump(int level, struct frame *frm)
 			return;
 		case OCF_SETUP_SYNC_CONN:
 			setup_sync_conn_dump(level + 1, frm);
+			return;
+		case OCF_CREATE_PHYSICAL_LINK:
+		case OCF_ACCEPT_PHYSICAL_LINK:
+			create_physical_link_dump(level + 1, frm);
+			return;
+		case OCF_CREATE_LOGICAL_LINK:
+		case OCF_ACCEPT_LOGICAL_LINK:
+			create_logical_link_dump(level + 1, frm);
 			return;
 		}
 		break;
@@ -1503,6 +1617,7 @@ static inline void command_dump(int level, struct frame *frm)
 		case OCF_CREATE_NEW_UNIT_KEY:
 			return;
 		case OCF_SET_EVENT_MASK:
+		case OCF_SET_EVENT_MASK_PAGE_2:
 			set_event_mask_dump(level + 1, frm);
 			return;
 		case OCF_SET_EVENT_FLT:
@@ -1535,6 +1650,7 @@ static inline void command_dump(int level, struct frame *frm)
 		case OCF_SET_CONTROLLER_TO_HOST_FC:
 			write_scan_enable_dump(level + 1, frm);
 			return;
+		case OCF_WRITE_LOGICAL_LINK_ACCEPT_TIMEOUT:
 		case OCF_WRITE_CONN_ACCEPT_TIMEOUT:
 		case OCF_WRITE_PAGE_TIMEOUT:
 			write_page_timeout_dump(level + 1, frm);
@@ -1566,6 +1682,7 @@ static inline void command_dump(int level, struct frame *frm)
 		case OCF_FLUSH:
 		case OCF_READ_LINK_SUPERVISION_TIMEOUT:
 		case OCF_REFRESH_ENCRYPTION_KEY:
+		case OCF_READ_BEST_EFFORT_FLUSH_TIMEOUT:
 			generic_command_dump(level + 1, frm);
 			return;
 		case OCF_WRITE_LINK_SUPERVISION_TIMEOUT:
@@ -1575,6 +1692,7 @@ static inline void command_dump(int level, struct frame *frm)
 			write_ext_inquiry_response_dump(level + 1, frm);
 			return;
 		case OCF_WRITE_SIMPLE_PAIRING_MODE:
+		case OCF_WRITE_FLOW_CONTROL_MODE:
 			generic_write_mode_dump(level + 1, frm);
 			return;
 		case OCF_WRITE_INQUIRY_TRANSMIT_POWER_LEVEL:
@@ -1610,6 +1728,9 @@ static inline void command_dump(int level, struct frame *frm)
 		case OCF_READ_CLOCK:
 			request_clock_dump(level + 1, frm);
 			return;
+		case OCF_WRITE_REMOTE_AMP_ASSOC:
+			write_remote_assoc_dump(level + 1, frm);
+			return;
 		}
 		break;
 
@@ -1626,17 +1747,15 @@ static inline void command_dump(int level, struct frame *frm)
 	raw_dump(level, frm);
 }
 
-static inline void status_response_dump(int level, struct frame *frm)
+static inline void generic_status_response_dump(int level, struct frame *frm)
 {
 	uint8_t status = get_u8(frm);
 
 	p_indent(level, frm);
 	printf("status 0x%2.2x\n", status);
 
-	if (status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(status));
-	}
+	if (status > 0)
+		print_error_status(level, frm, status2str(status));
 
 	raw_dump(level, frm);
 }
@@ -1664,15 +1783,13 @@ static inline void bdaddr_response_dump(int level, struct frame *frm)
 	p_ba2str(bdaddr, addr);
 	printf("status 0x%2.2x bdaddr %s\n", status, addr);
 
-	if (status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(status));
-	}
+	if (status > 0)
+		print_error_status(level, frm, status2str(status));
 
 	raw_dump(level, frm);
 }
 
-static inline void generic_response_dump(int level, struct frame *frm)
+static inline void generic_handle_response_dump(int level, struct frame *frm)
 {
 	uint8_t status = get_u8(frm);
 	uint16_t handle = btohs(htons(get_u16(frm)));
@@ -1680,10 +1797,8 @@ static inline void generic_response_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x handle %d\n", status, handle);
 
-	if (status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(status));
-	}
+	if (status > 0)
+		print_error_status(level, frm, status2str(status));
 
 	raw_dump(level, frm);
 }
@@ -1696,10 +1811,8 @@ static inline void status_mode_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x mode 0x%2.2x\n", status, mode);
 
-	if (status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(status));
-	}
+	if (status > 0)
+		print_error_status(level, frm, status2str(status));
 }
 
 static inline void read_link_policy_dump(int level, struct frame *frm)
@@ -1712,10 +1825,9 @@ static inline void read_link_policy_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d policy 0x%2.2x\n",
 				rp->status, btohs(rp->handle), policy);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	} else {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		str = hci_lptostr(policy);
 		if (str) {
 			p_indent(level, frm);
@@ -1734,10 +1846,9 @@ static inline void read_default_link_policy_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x policy 0x%2.2x\n", status, policy);
 
-	if (status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(status));
-	} else {
+	if (status > 0)
+		print_error_status(level, frm, status2str(status));
+	else {
 		str = hci_lptostr(policy);
 		if (str) {
 			p_indent(level, frm);
@@ -1754,10 +1865,8 @@ static inline void read_pin_type_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x type %d\n", rp->status, rp->pin_type);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_stored_link_key_dump(int level, struct frame *frm)
@@ -1768,10 +1877,8 @@ static inline void read_stored_link_key_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x max %d num %d\n",
 				rp->status, rp->max_keys, rp->num_keys);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void write_stored_link_key_dump(int level, struct frame *frm)
@@ -1781,10 +1888,8 @@ static inline void write_stored_link_key_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x written %d\n", rp->status, rp->num_keys);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void delete_stored_link_key_dump(int level, struct frame *frm)
@@ -1794,10 +1899,8 @@ static inline void delete_stored_link_key_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x deleted %d\n", rp->status, btohs(rp->num_keys));
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_local_name_dump(int level, struct frame *frm)
@@ -1816,10 +1919,8 @@ static inline void read_local_name_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x name \'%s\'\n", rp->status, name);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_class_of_dev_dump(int level, struct frame *frm)
@@ -1830,10 +1931,8 @@ static inline void read_class_of_dev_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x class 0x%2.2x%2.2x%2.2x\n", rp->status,
 			rp->dev_class[2], rp->dev_class[1], rp->dev_class[0]);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_voice_setting_dump(int level, struct frame *frm)
@@ -1844,10 +1943,8 @@ static inline void read_voice_setting_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x voice setting 0x%4.4x\n",
 					rp->status, btohs(rp->voice_setting));
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_current_iac_lap_dump(int level, struct frame *frm)
@@ -1880,10 +1977,8 @@ static inline void read_scan_enable_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x enable %d\n", status, enable);
 
-	if (status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(status));
-	}
+	if (status > 0)
+		print_error_status(level, frm, status2str(status));
 }
 
 static inline void read_page_timeout_dump(int level, struct frame *frm)
@@ -1893,10 +1988,8 @@ static inline void read_page_timeout_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x timeout %d\n", rp->status, btohs(rp->timeout));
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_page_activity_dump(int level, struct frame *frm)
@@ -1907,10 +2000,8 @@ static inline void read_page_activity_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x interval %d window %d\n",
 			rp->status, btohs(rp->interval), btohs(rp->window));
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_inquiry_scan_type_dump(int level, struct frame *frm)
@@ -1920,10 +2011,8 @@ static inline void read_inquiry_scan_type_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x type %d\n", rp->status, rp->type);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_inquiry_mode_dump(int level, struct frame *frm)
@@ -1933,10 +2022,8 @@ static inline void read_inquiry_mode_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x mode %d\n", rp->status, rp->mode);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_link_supervision_timeout_dump(int level, struct frame *frm)
@@ -1947,10 +2034,8 @@ static inline void read_link_supervision_timeout_dump(int level, struct frame *f
 	printf("status 0x%2.2x handle %d timeout %d\n",
 			rp->status, btohs(rp->handle), btohs(rp->timeout));
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_transmit_power_level_dump(int level, struct frame *frm)
@@ -1961,10 +2046,8 @@ static inline void read_transmit_power_level_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d level %d\n",
 				rp->status, btohs(rp->handle), rp->level);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_ext_inquiry_response_dump(int level, struct frame *frm)
@@ -1974,10 +2057,9 @@ static inline void read_ext_inquiry_response_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x fec 0x%2.2x\n", rp->status, rp->fec);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	} else {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		frm->ptr += 2;
 		frm->len -= 2;
 
@@ -1992,10 +2074,8 @@ static inline void read_inquiry_transmit_power_level_dump(int level, struct fram
 	p_indent(level, frm);
 	printf("status 0x%2.2x level %d\n", rp->status, rp->level);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_default_error_data_reporting_dump(int level, struct frame *frm)
@@ -2005,10 +2085,8 @@ static inline void read_default_error_data_reporting_dump(int level, struct fram
 	p_indent(level, frm);
 	printf("status 0x%2.2x reporting %d\n", rp->status, rp->reporting);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_local_oob_data_dump(int level, struct frame *frm)
@@ -2019,10 +2097,9 @@ static inline void read_local_oob_data_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x\n", rp->status);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	} else {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		p_indent(level, frm);
 		printf("hash 0x");
 		for (i = 0; i < 16; i++)
@@ -2045,10 +2122,9 @@ static inline void read_local_version_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x\n", rp->status);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	} else {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		p_indent(level, frm);
 		printf("HCI Version: %s (0x%x) HCI Revision: 0x%x\n",
 					hci_vertostr(rp->hci_ver),
@@ -2071,10 +2147,9 @@ static inline void read_local_commands_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x\n", rp->status);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	} else {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		for (i = 0; i < 64; i++)
 			if (rp->commands[i])
 				max = i + 1;
@@ -2101,10 +2176,9 @@ static inline void read_local_features_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x\n", rp->status);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	} else {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		p_indent(level, frm);
 		printf("Features:");
 		for (i = 0; i < 8; i++)
@@ -2122,10 +2196,9 @@ static inline void read_local_ext_features_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x page %d max %d\n",
 		rp->status, rp->page_num, rp->max_page_num);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	} else {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		p_indent(level, frm);
 		printf("Features:");
 		for (i = 0; i < 8; i++)
@@ -2141,10 +2214,9 @@ static inline void read_buffer_size_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x\n", rp->status);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	} else {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		p_indent(level, frm);
 		printf("ACL MTU %d:%d SCO MTU %d:%d\n",
 				btohs(rp->acl_mtu), btohs(rp->acl_max_pkt),
@@ -2160,10 +2232,8 @@ static inline void read_link_quality_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d lq %d\n",
 			rp->status, btohs(rp->handle), rp->link_quality);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_rssi_dump(int level, struct frame *frm)
@@ -2174,10 +2244,8 @@ static inline void read_rssi_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d rssi %d\n",
 				rp->status, btohs(rp->handle), rp->rssi);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	}
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void read_afh_map_dump(int level, struct frame *frm)
@@ -2189,10 +2257,9 @@ static inline void read_afh_map_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d mode %d\n",
 				rp->status, btohs(rp->handle), rp->mode);
 
-	if (rp->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
-	} else {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		p_indent(level, frm);
 		printf("AFH map: 0x");
 		for (i = 0; i < 10; i++)
@@ -2210,10 +2277,62 @@ static inline void read_clock_dump(int level, struct frame *frm)
 					rp->status, btohs(rp->handle),
 					btohl(rp->clock), btohs(rp->accuracy));
 
-	if (rp->status > 0) {
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+}
+
+static inline void read_local_amp_info_dump(int level, struct frame *frm)
+{
+	read_local_amp_info_rp *rp = frm->ptr;
+
+	p_indent(level, frm);
+	printf("status 0x%2.2x amp status 0x%2.2x\n", rp->status, rp->amp_status);
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
 		p_indent(level, frm);
-		printf("Error: %s\n", status2str(rp->status));
+		printf("total bandwidth %d, max guaranteed bandwidth %d\n",
+			   btohl(rp->total_bandwidth), btohl(rp->max_guarant_bandwidth));
+		p_indent(level, frm);
+		printf("min latency %d, max PDU size %d\n",
+			   btohl(rp->min_latency), btohl(rp->max_pdu_size));
+		p_indent(level, frm);
+		printf("controller type 0x%2.2x, pal caps 0x%4.4x, max assoc length %d\n",
+			   rp->controller_type, btohs(rp->pal_caps), btohs(rp->max_amp_assoc_len));
+		p_indent(level, frm);
+		printf("max flush timeout %d, best effort flush timeout %d\n",
+			   btohl(rp->max_flush_timeout), btohl(rp->best_effort_flush_timeout));
 	}
+}
+
+static inline void read_local_amp_assoc_dump(int level, struct frame *frm)
+{
+	read_local_amp_assoc_rp *rp = frm->ptr;
+	uint16_t len = btohs(rp->len);
+	int i;
+
+	p_indent(level, frm);
+	printf("status 0x%2.2x handle 0x%2.2x length %d\n", rp->status, rp->handle, len);
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
+	else {
+		for (i = 0; i < len; i++) {
+			if (!(i%16)) p_indent(level, frm);
+			printf("%2.2x ",rp->fragment[i]);
+			if (!((i+1)%16)) printf("\n");
+		}
+		printf("\n");
+	}
+}
+
+static inline void write_remote_amp_assoc_dump(int level, struct frame *frm)
+{
+	write_remote_amp_assoc_rp *rp = frm->ptr;
+
+	p_indent(level, frm);
+	printf("status 0x%2.2x handle 0x%2.2x\n", rp->status, rp->handle);
+	if (rp->status > 0)
+		print_error_status(level, frm, status2str(rp->status));
 }
 
 static inline void cmd_complete_dump(int level, struct frame *frm)
@@ -2245,7 +2364,7 @@ static inline void cmd_complete_dump(int level, struct frame *frm)
 		case OCF_PERIODIC_INQUIRY:
 		case OCF_EXIT_PERIODIC_INQUIRY:
 		case OCF_READ_REMOTE_EXT_FEATURES:
-			status_response_dump(level, frm);
+			generic_status_response_dump(level, frm);
 			return;
 		case OCF_CREATE_CONN_CANCEL:
 		case OCF_REMOTE_NAME_REQ_CANCEL:
@@ -2273,13 +2392,13 @@ static inline void cmd_complete_dump(int level, struct frame *frm)
 			return;
 		case OCF_WRITE_LINK_POLICY:
 		case OCF_SNIFF_SUBRATING:
-			generic_response_dump(level, frm);
+			generic_handle_response_dump(level, frm);
 			return;
 		case OCF_READ_DEFAULT_LINK_POLICY:
 			read_default_link_policy_dump(level, frm);
 			return;
 		case OCF_WRITE_DEFAULT_LINK_POLICY:
-			status_response_dump(level, frm);
+			generic_status_response_dump(level, frm);
 			return;
 		}
 		break;
@@ -2316,6 +2435,7 @@ static inline void cmd_complete_dump(int level, struct frame *frm)
 			return;
 		case OCF_READ_CONN_ACCEPT_TIMEOUT:
 		case OCF_READ_PAGE_TIMEOUT:
+		case OCF_READ_LOGICAL_LINK_ACCEPT_TIMEOUT:
 			read_page_timeout_dump(level, frm);
 			return;
 		case OCF_READ_PAGE_ACTIVITY:
@@ -2349,11 +2469,12 @@ static inline void cmd_complete_dump(int level, struct frame *frm)
 			read_local_oob_data_dump(level, frm);
 			return;
 		case OCF_READ_SIMPLE_PAIRING_MODE:
+		case OCF_READ_FLOW_CONTROL_MODE:
 			status_mode_dump(level, frm);
 			return;
 		case OCF_FLUSH:
 		case OCF_WRITE_LINK_SUPERVISION_TIMEOUT:
-			generic_response_dump(level, frm);
+			generic_handle_response_dump(level, frm);
 			return;
 		case OCF_RESET:
 		case OCF_SET_EVENT_MASK:
@@ -2383,7 +2504,13 @@ static inline void cmd_complete_dump(int level, struct frame *frm)
 		case OCF_HOST_BUFFER_SIZE:
 		case OCF_REFRESH_ENCRYPTION_KEY:
 		case OCF_SEND_KEYPRESS_NOTIFY:
-			status_response_dump(level, frm);
+		case OCF_WRITE_LOGICAL_LINK_ACCEPT_TIMEOUT:
+		case OCF_SET_EVENT_MASK_PAGE_2:
+		case OCF_WRITE_LOCATION_DATA:
+		case OCF_WRITE_FLOW_CONTROL_MODE:
+		case OCF_READ_BEST_EFFORT_FLUSH_TIMEOUT:
+		case OCF_WRITE_BEST_EFFORT_FLUSH_TIMEOUT:
+			generic_status_response_dump(level, frm);
 			return;
 		}
 		break;
@@ -2415,7 +2542,7 @@ static inline void cmd_complete_dump(int level, struct frame *frm)
 		switch (ocf) {
 		case OCF_READ_FAILED_CONTACT_COUNTER:
 		case OCF_RESET_FAILED_CONTACT_COUNTER:
-			status_response_dump(level, frm);
+			generic_status_response_dump(level, frm);
 			return;
 		case OCF_READ_LINK_QUALITY:
 			read_link_quality_dump(level, frm);
@@ -2429,6 +2556,15 @@ static inline void cmd_complete_dump(int level, struct frame *frm)
 		case OCF_READ_CLOCK:
 			read_clock_dump(level, frm);
 			return;
+		case OCF_READ_LOCAL_AMP_INFO:
+			read_local_amp_info_dump(level, frm);
+			return;
+		case OCF_READ_LOCAL_AMP_ASSOC:
+			read_local_amp_assoc_dump(level, frm);
+			return;
+		case OCF_WRITE_REMOTE_AMP_ASSOC:
+			write_remote_amp_assoc_dump(level, frm);
+			return;
 		}
 		break;
 
@@ -2440,7 +2576,7 @@ static inline void cmd_complete_dump(int level, struct frame *frm)
 		case OCF_WRITE_LOOPBACK_MODE:
 		case OCF_ENABLE_DEVICE_UNDER_TEST_MODE:
 		case OCF_WRITE_SIMPLE_PAIRING_DEBUG_MODE:
-			status_response_dump(level, frm);
+			generic_status_response_dump(level, frm);
 			return;
 		}
 		break;
@@ -2463,10 +2599,8 @@ static inline void cmd_status_dump(int level, struct frame *frm)
 	printf("%s (0x%2.2x|0x%4.4x) status 0x%2.2x ncmd %d\n",
 			opcode2str(opcode), ogf, ocf, evt->status, evt->ncmd);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	}
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
 }
 
 static inline void hardware_error_dump(int level, struct frame *frm)
@@ -2510,10 +2644,8 @@ static inline void conn_complete_dump(int level, struct frame *frm)
 			evt->status, btohs(evt->handle), addr,
 			linktype2str(evt->link_type), evt->encr_mode);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	}
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
 }
 
 static inline void conn_request_dump(int level, struct frame *frm)
@@ -2537,14 +2669,14 @@ static inline void disconn_complete_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d reason 0x%2.2x\n",
 				evt->status, btohs(evt->handle), evt->reason);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else if (evt->reason > 0) {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else if (evt->reason > 0) {
 		p_indent(level, frm);
 		printf("Reason: %s\n", status2str(evt->reason));
 	}
 }
+
 
 static inline void remote_name_req_complete_dump(int level, struct frame *frm)
 {
@@ -2564,10 +2696,9 @@ static inline void remote_name_req_complete_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x bdaddr %s name '%s'\n", evt->status, addr, name);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	}
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+
 }
 
 static inline void master_link_key_complete_dump(int level, struct frame *frm)
@@ -2578,10 +2709,9 @@ static inline void master_link_key_complete_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d flag %d\n",
 				evt->status, btohs(evt->handle), evt->key_flag);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	}
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+
 }
 
 static inline void encrypt_change_dump(int level, struct frame *frm)
@@ -2592,10 +2722,9 @@ static inline void encrypt_change_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d encrypt 0x%2.2x\n",
 				evt->status, btohs(evt->handle), evt->encrypt);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	}
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+
 }
 
 static inline void read_remote_features_complete_dump(int level, struct frame *frm)
@@ -2606,10 +2735,9 @@ static inline void read_remote_features_complete_dump(int level, struct frame *f
 	p_indent(level, frm);
 	printf("status 0x%2.2x handle %d\n", evt->status, btohs(evt->handle));
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		p_indent(level, frm);
 		printf("Features:");
 		for (i = 0; i < 8; i++)
@@ -2626,10 +2754,9 @@ static inline void read_remote_version_complete_dump(int level, struct frame *fr
 	p_indent(level, frm);
 	printf("status 0x%2.2x handle %d\n", evt->status, btohs(evt->handle));
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		p_indent(level, frm);
 		printf("LMP Version: %s (0x%x) LMP Subversion: 0x%x\n",
 			lmp_vertostr(evt->lmp_ver), evt->lmp_ver,
@@ -2648,10 +2775,9 @@ static inline void qos_setup_complete_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d flags %d\n",
 				evt->status, btohs(evt->handle), evt->flags);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		p_indent(level, frm);
 		printf("Service type: %d\n", evt->qos.service_type);
 		p_indent(level, frm);
@@ -2675,10 +2801,9 @@ static inline void role_change_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x bdaddr %s role 0x%2.2x\n",
 						evt->status, addr, evt->role);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		p_indent(level, frm);
 		printf("Role: %s\n", role2str(evt->role));
 	}
@@ -2692,10 +2817,9 @@ static inline void mode_change_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d mode 0x%2.2x interval %d\n",
 		evt->status, btohs(evt->handle), evt->mode, btohs(evt->interval));
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		p_indent(level, frm);
 		printf("Mode: %s\n", mode2str(evt->mode));
 	}
@@ -2755,10 +2879,9 @@ static inline void read_clock_offset_complete_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d clkoffset 0x%4.4x\n",
 		evt->status, btohs(evt->handle), btohs(evt->clock_offset));
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	}
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+
 }
 
 static inline void conn_ptype_changed_dump(int level, struct frame *frm)
@@ -2771,10 +2894,9 @@ static inline void conn_ptype_changed_dump(int level, struct frame *frm)
 	printf("status 0x%2.2x handle %d ptype 0x%4.4x\n",
 				evt->status, btohs(evt->handle), ptype);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		str = hci_ptypetostr(ptype);
 		if (str) {
 			p_indent(level, frm);
@@ -2803,10 +2925,9 @@ static inline void flow_spec_complete_dump(int level, struct frame *frm)
 				evt->status, btohs(evt->handle), evt->flags,
 				evt->direction == 0 ? "outgoing" : "incoming");
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		p_indent(level, frm);
 		printf("Service type: %d\n", evt->qos.service_type);
 		p_indent(level, frm);
@@ -2870,10 +2991,9 @@ static inline void read_remote_ext_features_complete_dump(int level, struct fram
 					evt->status, btohs(evt->handle),
 					evt->page_num, evt->max_page_num);
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		p_indent(level, frm);
 		printf("Features:");
 		for (i = 0; i < 8; i++)
@@ -2894,10 +3014,9 @@ static inline void sync_conn_complete_dump(int level, struct frame *frm)
 					evt->status, btohs(evt->handle), addr,
 					evt->link_type == 0 ? "SCO" : "eSCO");
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		p_indent(level, frm);
 		printf("Air mode: %s\n", airmode2str(evt->air_mode));
 	}
@@ -2910,10 +3029,9 @@ static inline void sync_conn_changed_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x handle %d\n", evt->status, btohs(evt->handle));
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	}
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+
 }
 
 static inline void sniff_subrating_event_dump(int level, struct frame *frm)
@@ -2923,10 +3041,9 @@ static inline void sniff_subrating_event_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 	printf("status 0x%2.2x handle %d\n", evt->status, btohs(evt->handle));
 
-	if (evt->status > 0) {
-		p_indent(level, frm);
-		printf("Error: %s\n", status2str(evt->status));
-	} else {
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else {
 		p_indent(level, frm);
 		printf("max latency transmit %d receive %d\n",
 					btohs(evt->max_tx_latency),
@@ -3006,6 +3123,72 @@ static inline void remote_host_features_notify_dump(int level, struct frame *frm
 	for (i = 0; i < 8; i++)
 		printf(" 0x%2.2x", evt->features[i]);
 	printf("\n");
+}
+
+static inline void phys_link_complete_dump(int level, struct frame *frm)
+{
+	evt_physical_link_complete *evt = frm->ptr;
+
+	p_indent(level, frm);
+	printf("status 0x%2.2x handle %d\n", evt->status, evt->handle);
+
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+}
+
+static inline void disconn_phys_link_complete_dump(int level, struct frame *frm)
+{
+	evt_disconn_physical_link_complete *evt = frm->ptr;
+
+	p_indent(level, frm);
+	printf("status 0x%2.2x handle %d reason 0x%2.2x\n",
+				evt->status, evt->handle, evt->reason);
+
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+	else if (evt->reason > 0) {
+		p_indent(level, frm);
+		printf("Reason: %s\n", status2str(evt->reason));
+	}
+}
+
+static inline void phys_link_loss_warning_dump(int level, struct frame *frm)
+{
+	evt_physical_link_loss_warning *evt = frm->ptr;
+
+	p_indent(level, frm);
+	printf("handle %d reason 0x%2.2x\n", evt->handle, evt->reason);
+}
+
+static inline void phys_link_handle_dump(int level, struct frame *frm)
+{
+	evt_physical_link_recovery *evt = frm->ptr;
+
+	p_indent(level, frm);
+	printf("handle %d\n", evt->handle);
+}
+
+static inline void logical_link_complete_dump(int level, struct frame *frm)
+{
+	evt_logical_link_complete *evt = frm->ptr;
+
+	p_indent(level, frm);
+	printf("status 0x%2.2x log_handle %d handle %d tx_flow_id %d\n",
+		   evt->status, btohs(evt->log_handle), evt->handle, evt->tx_flow_id);
+
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
+}
+
+static inline void flow_spec_modify_dump(int level, struct frame *frm)
+{
+	evt_flow_spec_modify_complete *evt = frm->ptr;
+
+	p_indent(level, frm);
+	printf("status 0x%2.2x handle %d\n", evt->status, btohs(evt->handle));
+
+	if (evt->status > 0)
+		print_error_status(level, frm, status2str(evt->status));
 }
 
 static inline void event_dump(int level, struct frame *frm)
@@ -3092,7 +3275,7 @@ static inline void event_dump(int level, struct frame *frm)
 		handle_response_dump(level + 1, frm);
 		break;
 	case EVT_INQUIRY_COMPLETE:
-		status_response_dump(level + 1, frm);
+		generic_status_response_dump(level + 1, frm);
 		break;
 	case EVT_INQUIRY_RESULT:
 		inq_result_dump(level + 1, frm);
@@ -3104,11 +3287,12 @@ static inline void event_dump(int level, struct frame *frm)
 		conn_request_dump(level + 1, frm);
 		break;
 	case EVT_DISCONN_COMPLETE:
+	case EVT_DISCONNECT_LOGICAL_LINK_COMPLETE:
 		disconn_complete_dump(level + 1, frm);
 		break;
 	case EVT_AUTH_COMPLETE:
 	case EVT_CHANGE_CONN_LINK_KEY_COMPLETE:
-		generic_response_dump(level + 1, frm);
+		generic_handle_response_dump(level + 1, frm);
 		break;
 	case EVT_MASTER_LINK_KEY_COMPLETE:
 		master_link_key_complete_dump(level + 1, frm);
@@ -3187,7 +3371,7 @@ static inline void event_dump(int level, struct frame *frm)
 		extended_inq_result_dump(level + 1, frm);
 		break;
 	case EVT_ENCRYPTION_KEY_REFRESH_COMPLETE:
-		generic_response_dump(level + 1, frm);
+		generic_handle_response_dump(level + 1, frm);
 		break;
 	case EVT_SIMPLE_PAIRING_COMPLETE:
 		bdaddr_response_dump(level + 1, frm);
@@ -3210,6 +3394,25 @@ static inline void event_dump(int level, struct frame *frm)
 		break;
 	case EVT_REMOTE_HOST_FEATURES_NOTIFY:
 		remote_host_features_notify_dump(level + 1, frm);
+		break;
+	case EVT_PHYSICAL_LINK_COMPLETE:
+		phys_link_complete_dump(level + 1, frm);
+		break;
+	case EVT_DISCONNECT_PHYSICAL_LINK_COMPLETE:
+		disconn_phys_link_complete_dump(level + 1, frm);
+		break;
+	case EVT_PHYSICAL_LINK_LOSS_EARLY_WARNING:
+		phys_link_loss_warning_dump(level + 1, frm);
+		break;
+	case EVT_PHYSICAL_LINK_RECOVERY:
+	case EVT_CHANNEL_SELECTED:
+		phys_link_handle_dump(level + 1, frm);
+		break;
+	case EVT_LOGICAL_LINK_COMPLETE:
+		logical_link_complete_dump(level + 1, frm);
+		break;
+	case EVT_FLOW_SPEC_MODIFY_COMPLETE:
+		flow_spec_modify_dump(level + 1, frm);
 		break;
 	default:
 		raw_dump(level, frm);
