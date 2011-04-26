@@ -992,12 +992,12 @@ static inline void create_physical_link_dump(int level, struct frame *frm)
 	p_indent(level, frm);
 
 	printf("handle %d key length %d key type %d\n",
-		cp->handle, cp->key_len, cp->key_type);
+		cp->handle, cp->key_length, cp->key_type);
 
 	p_indent(level, frm);
 	printf("key ");
 
-	for (i = 0; (i < cp->key_len) && (i < AMP_KEY_LEN_PAL); i++)
+	for (i = 0; (i < cp->key_length) && (i < 32); i++)
 		printf("%2.2x", cp->key[i]);
 	printf("\n");
 }
@@ -1012,12 +1012,12 @@ static inline void create_logical_link_dump(int level, struct frame *frm)
 	printf("handle %d\n", cp->handle);
 	p_indent(level, frm);
 	printf("tx_flow ");
-	for (i = 0; i < FLOW_SPEC_LEN; i++)
+	for (i = 0; i < 16; i++)
 		printf("%2.2x", cp->tx_flow[i]);
 	printf("\n");
 	p_indent(level, frm);
 	printf("rx_flow ");
-	for (i = 0; i < FLOW_SPEC_LEN; i++)
+	for (i = 0; i < 16; i++)
 		printf("%2.2x", cp->rx_flow[i]);
 	printf("\n");
 }
@@ -1415,8 +1415,8 @@ static inline void write_remote_assoc_dump(int level, struct frame *frm)
 
 	p_indent(level, frm);
 	printf("handle %d len_so_far %d assoc_len %d\n",
-					cp->handle, btohs(cp->len_so_far),
-					btohs(cp->assoc_len));
+					cp->handle, btohs(cp->length_so_far),
+					btohs(cp->assoc_length));
 	len -= 5;
 	for (i = 0; i < len; i++) {
 		if (!(i%16)) p_indent(level, frm);
@@ -2292,13 +2292,13 @@ static inline void read_local_amp_info_dump(int level, struct frame *frm)
 	else {
 		p_indent(level, frm);
 		printf("total bandwidth %d, max guaranteed bandwidth %d\n",
-			   btohl(rp->total_bandwidth), btohl(rp->max_guarant_bandwidth));
+			   btohl(rp->total_bandwidth), btohl(rp->max_guaranteed_bandwidth));
 		p_indent(level, frm);
 		printf("min latency %d, max PDU size %d\n",
 			   btohl(rp->min_latency), btohl(rp->max_pdu_size));
 		p_indent(level, frm);
 		printf("controller type 0x%2.2x, pal caps 0x%4.4x, max assoc length %d\n",
-			   rp->controller_type, btohs(rp->pal_caps), btohs(rp->max_amp_assoc_len));
+			   rp->controller_type, btohs(rp->pal_caps), btohs(rp->max_amp_assoc_length));
 		p_indent(level, frm);
 		printf("max flush timeout %d, best effort flush timeout %d\n",
 			   btohl(rp->max_flush_timeout), btohl(rp->best_effort_flush_timeout));
@@ -2308,7 +2308,7 @@ static inline void read_local_amp_info_dump(int level, struct frame *frm)
 static inline void read_local_amp_assoc_dump(int level, struct frame *frm)
 {
 	read_local_amp_assoc_rp *rp = frm->ptr;
-	uint16_t len = btohs(rp->len);
+	uint16_t len = btohs(rp->length);
 	int i;
 
 	p_indent(level, frm);
