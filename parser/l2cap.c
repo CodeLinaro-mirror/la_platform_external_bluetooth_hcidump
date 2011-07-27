@@ -340,6 +340,10 @@ static char *mode2str(uint8_t mode)
 		return "Retransmission";
 	case 0x02:
 		return "Flow control";
+	case 0x03:
+		return "ERTM";
+	case 0x04:
+		return "Streaming";
 	default:
 		return "Reserved";
 	}
@@ -583,8 +587,20 @@ static void conf_opt(int level, void *ptr, int len, int in, uint16_t cid)
 			conf_rfc(h->val, h->len, in, cid);
 			break;
 
+		case L2CAP_CONF_FCS:
+			printf("FCS");
+			if (h->len > 0)
+				printf(" %d", get_val(h->val, h->len));
+			break;
+
+		case L2CAP_CONF_EFS:
+			printf("EFS");
+			if (h->len > 0)
+				printf(" 0x%02x (%s)", *(h->val + 1), type2str(*(h->val + 1)));
+			break;
+
 		case L2CAP_CONF_EWS:
-			printf("ExtendedWindowSize");
+			printf("EWS");
 			if (h->len > 0)
 				printf(" %d", get_val(h->val, h->len));
 			set_ecf(cid);

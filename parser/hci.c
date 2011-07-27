@@ -1021,6 +1021,27 @@ static inline void create_logical_link_dump(int level, struct frame *frm)
 		printf("%2.2x", cp->rx_flow[i]);
 	printf("\n");
 }
+
+static inline void flow_spec_modify_dump(int level, struct frame *frm)
+{
+	flow_spec_modify_cp *cp = frm->ptr;
+	int i;
+
+	p_indent(level, frm);
+
+	printf("handle %d\n", cp->handle);
+	p_indent(level, frm);
+	printf("tx_flow ");
+	for (i = 0; i < 16; i++)
+		printf("%2.2x", cp->tx_flow[i]);
+	printf("\n");
+	p_indent(level, frm);
+	printf("rx_flow ");
+	for (i = 0; i < 16; i++)
+		printf("%2.2x", cp->rx_flow[i]);
+	printf("\n");
+}
+
 static inline void hold_mode_dump(int level, struct frame *frm)
 {
 	hold_mode_cp *cp = frm->ptr;
@@ -1572,6 +1593,9 @@ static inline void command_dump(int level, struct frame *frm)
 		case OCF_CREATE_LOGICAL_LINK:
 		case OCF_ACCEPT_LOGICAL_LINK:
 			create_logical_link_dump(level + 1, frm);
+			return;
+		case OCF_FLOW_SPEC_MODIFY:
+			flow_spec_modify_dump(level + 1, frm);
 			return;
 		}
 		break;
@@ -3180,7 +3204,7 @@ static inline void logical_link_complete_dump(int level, struct frame *frm)
 		print_error_status(level, frm, status2str(evt->status));
 }
 
-static inline void flow_spec_modify_dump(int level, struct frame *frm)
+static inline void flow_spec_modify_complete_dump(int level, struct frame *frm)
 {
 	evt_flow_spec_modify_complete *evt = frm->ptr;
 
@@ -3412,7 +3436,7 @@ static inline void event_dump(int level, struct frame *frm)
 		logical_link_complete_dump(level + 1, frm);
 		break;
 	case EVT_FLOW_SPEC_MODIFY_COMPLETE:
-		flow_spec_modify_dump(level + 1, frm);
+		flow_spec_modify_complete_dump(level + 1, frm);
 		break;
 	default:
 		raw_dump(level, frm);
