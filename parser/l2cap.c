@@ -1465,7 +1465,7 @@ void l2cap_dump(int level, struct frame *frm)
 		return;
 	}
 
-	if (frm->flags & ACL_START) {
+	if (!(frm->flags & ACL_CONT)) {
 		hdr  = frm->ptr;
 		dlen = btohs(hdr->len);
 
