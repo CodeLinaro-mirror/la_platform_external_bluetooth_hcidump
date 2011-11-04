@@ -230,6 +230,7 @@ static void parse_headers(int level, struct frame *frm)
 
 void obex_dump(int level, struct frame *frm)
 {
+	uint8_t is_rsp = 0;
 	uint8_t last_opcode, opcode, status;
 	uint8_t version, flags, constants;
 	uint16_t length, pktlen;
@@ -262,6 +263,7 @@ void obex_dump(int level, struct frame *frm)
 					opcode & 0x80 ? 'f' : 'c',
 					status >> 4, status & 0xf, length);
 			opcode = last_opcode;
+			is_rsp = 1;
 		}
 
 		if (get_status(frm->handle, frm->dlci) == 0x10)
@@ -284,7 +286,7 @@ void obex_dump(int level, struct frame *frm)
 			break;
 
 		case 0x05:	/* SetPath */
-			if (length > 3) {
+			if (length > 3 && !(is_rsp)) {
 				flags     = get_u8(frm);
 				constants = get_u8(frm);
 				printf(" flags %d constants %d\n",
